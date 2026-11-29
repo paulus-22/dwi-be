@@ -98,16 +98,14 @@ const GALLERY_SQL: &str = r#"
   ) s ON true
   LEFT JOIN "scanner_device" d ON d."id" = s."device_id"
   LEFT JOIN "check_in" ci ON ci."id" = s."id"
-  LEFT JOIN LATERAL (
-      SELECT sp."object_key", sp."occurred_at"
-      FROM "scanner_photo" sp
-      WHERE sp."event_id" = $1 AND sp."hidden_at" IS NULL
-        AND (sp."guest_id" = g."id" OR sp."guest_code" = g."token")
-      ORDER BY sp."occurred_at" DESC LIMIT 1
-  ) sp ON true
+  -- One row per selfie: a family guest may take several face photos at the
+  -- door (each its own scanner_photo), and the wall should show them ALL,
+  -- not just the latest. Guests with no photo still get one (null) row.
+  LEFT JOIN "scanner_photo" sp ON sp."event_id" = $1 AND sp."hidden_at" IS NULL
+      AND (sp."guest_id" = g."id" OR sp."guest_code" = g."token")
   LEFT JOIN "rsvp" r ON r."guestId" = g."id"
   WHERE g."eventId" = $1
-  ORDER BY s."occurred_at" NULLS LAST, g."householdName"
+  ORDER BY sp."occurred_at" DESC NULLS LAST, g."householdName"
 "#;
 
 /// `GET /v1/public/events/{slug}/cherish?pin=…` — the pinned gallery payload.
