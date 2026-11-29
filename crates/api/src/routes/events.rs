@@ -580,6 +580,31 @@ pub async fn set_guest_qr(
     Ok(Json(json!({ "ok": true, "passMode": mode })))
 }
 
+/// Set or clear the event's cherish PIN (`null`/empty disables the page).
+pub async fn set_cherish(
+    State(state): State<AppState>,
+    AdminUser(admin): AdminUser,
+    Path(id): Path<Uuid>,
+    Json(body): Json<crate::routes::cherish::SetCherishBody>,
+) -> ApiResult<Json<Value>> {
+    admin.require_event(&state, id, Role::Organizer).await?;
+    let pin = body.pin.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    if let Some(p) = pin {
+        if !(4..=20).contains(&p.chars().count()) || !p.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(ApiError::bad_request(
+                "invalid_pin",
+                "PIN harus 4–20 karakter (huruf atau angka).",
+            ));
+        }
+    }
+    sqlx::query(r#"UPDATE "event" SET "cherishPin" = $1, "updatedAt" = now() WHERE "id" = $2"#)
+        .bind(pin)
+        .bind(id)
+        .execute(&state.db)
+        .await?;
+    Ok(Json(json!({ "ok": true, "cherishPin": pin, "cherishEnabled": pin.is_some() })))
+}
+
 pub async fn guests(
     State(state): State<AppState>,
     AdminUser(admin): AdminUser,

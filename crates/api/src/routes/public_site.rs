@@ -84,6 +84,8 @@ struct WeddingEvent {
     gift_address: Option<String>,
     favicon_url: Option<String>,
     invite_gate: String,
+    /// True when the event has a cherish PIN set (public gallery enabled).
+    cherish_enabled: bool,
 }
 
 const WEDDING_SELECT: &str = r#"
@@ -99,7 +101,8 @@ const WEDDING_SELECT: &str = r#"
            "musicUrl", "coverPhotoUrl", "closingPhotoUrl", "dressCodeImageUrl", "giftImageUrl",
            "coverBackgroundUrl", COALESCE("interludePhotos", ARRAY[]::text[]) AS "interludePhotos",
           COALESCE("galleryPhotos", ARRAY[]::text[]) AS "galleryPhotos",
-           "giftAddress", "faviconUrl", "inviteGate"::text AS "inviteGate"
+           "giftAddress", "faviconUrl", "inviteGate"::text AS "inviteGate",
+           "cherishPin" IS NOT NULL AS cherishEnabled
     FROM "event" WHERE "id" = $1"#;
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
@@ -177,7 +180,7 @@ pub async fn event(State(state): State<AppState>, Path(slug): Path<String>) -> A
     }
 
     if kind == "GENERIC" {
-        let (title, subtitle, description, headline_date, timezone, registration_mode, theme, favicon_url, invite_gate): (
+        let (title, subtitle, description, headline_date, timezone, registration_mode, theme, favicon_url, invite_gate, cherish_enabled): (
             Option<String>,
             Option<String>,
             Option<String>,
@@ -187,9 +190,11 @@ pub async fn event(State(state): State<AppState>, Path(slug): Path<String>) -> A
             String,
             Option<String>,
             String,
+            bool,
         ) = sqlx::query_as(
             r#"SELECT "title", "subtitle", "description", "headlineDate" AT TIME ZONE 'UTC', "timezone",
-                      "registrationMode"::text, "theme", "faviconUrl", "inviteGate"::text
+                      "registrationMode"::text, "theme", "faviconUrl", "inviteGate"::text,
+                      "cherishPin" IS NOT NULL
                FROM "event" WHERE "id" = $1"#,
         )
         .bind(id)
@@ -201,7 +206,7 @@ pub async fn event(State(state): State<AppState>, Path(slug): Path<String>) -> A
                 "id": id, "slug": slug, "kind": kind, "title": title, "subtitle": subtitle,
                 "description": description, "headlineDate": headline_date, "timezone": timezone,
                 "status": status, "registrationMode": registration_mode, "theme": theme,
-                "faviconUrl": favicon_url, "inviteGate": invite_gate,
+                "faviconUrl": favicon_url, "inviteGate": invite_gate, "cherishEnabled": cherish_enabled,
             },
             "blocks": blocks,
         })));

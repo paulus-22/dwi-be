@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod cherish;
 pub mod doorprize;
 pub mod events;
 pub mod forms;
@@ -42,6 +43,7 @@ pub fn router(state: AppState, cors_origins: &[String]) -> Router {
         .route("/events/{id}/guests", get(events::guests).post(events::create_guest))
         .route("/events/{id}/guests/{guestId}", put(events::set_guest_qr))
         .route("/events/{id}/attendance", get(events::attendance))
+        .route("/events/{id}/cherish", put(events::set_cherish))
         .route(
             "/events/{id}/pairing-codes",
             get(events::list_pairing_codes).post(events::create_pairing_code),
@@ -71,6 +73,16 @@ pub fn router(state: AppState, cors_origins: &[String]) -> Router {
         .route("/public/events/{slug}/guests/{token}/rsvp", post(public::rsvp))
         .route("/public/events/{slug}/ticket-types", get(registration::ticket_types))
         .route("/public/events/{slug}/register", post(registration::register))
+        // cherish the moment — PIN-protected attendance + selfie gallery
+        .route("/public/events/{slug}/cherish", get(cherish::gallery))
+        .route(
+            "/public/events/{slug}/cherish/photo",
+            get(cherish::photo),
+        )
+        .route(
+            "/public/events/{slug}/cherish/download",
+            get(cherish::download),
+        )
         // door devices
         .route("/devices/pair", post(scanner::pair))
         .route("/events/{id}/snapshot", get(scanner::snapshot))
