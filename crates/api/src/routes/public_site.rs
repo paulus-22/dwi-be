@@ -102,7 +102,7 @@ const WEDDING_SELECT: &str = r#"
            "coverBackgroundUrl", COALESCE("interludePhotos", ARRAY[]::text[]) AS "interludePhotos",
           COALESCE("galleryPhotos", ARRAY[]::text[]) AS "galleryPhotos",
            "giftAddress", "faviconUrl", "inviteGate"::text AS "inviteGate",
-           "cherishPin" IS NOT NULL AS cherishEnabled
+           "cherishPin" IS NOT NULL AS "cherishEnabled"
     FROM "event" WHERE "id" = $1"#;
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
