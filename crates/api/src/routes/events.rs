@@ -485,7 +485,7 @@ pub async fn get(
                     "musicUrl", "coverPhotoUrl", "coverBackgroundUrl", "closingPhotoUrl", "dressCodeImageUrl",
                     COALESCE("interludePhotos", ARRAY[]::text[]) AS "interludePhotos",
                     COALESCE("galleryPhotos", ARRAY[]::text[]) AS "galleryPhotos",
-                    "faviconUrl", "inviteGate"::text AS "inviteGate"
+                    "faviconUrl", "inviteGate"::text AS "inviteGate", "customThemeId"
              FROM "event" WHERE "id" = $1
            ) x"#,
     )
