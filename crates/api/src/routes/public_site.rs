@@ -229,6 +229,18 @@ pub async fn event(State(state): State<AppState>, Path(slug): Path<String>) -> A
                 event_json["customTheme"] = json!({ "name": name, "design": design, "tokens": tokens });
             }
         }
+        // Section config (which invitation sections show, in what order).
+        let sections: Vec<Value> = sqlx::query_as::<_, (String, i32, bool, Value)>(
+            r#"SELECT "section_key", "sort_order", "enabled", "config"
+               FROM "event_section" WHERE "event_id" = $1 ORDER BY "sort_order""#,
+        )
+        .bind(id)
+        .fetch_all(&state.db)
+        .await?
+        .into_iter()
+        .map(|(k, o, e, c)| json!({ "key": k, "sortOrder": o, "enabled": e, "config": c }))
+        .collect();
+        event_json["sections"] = json!(sections);
     let ceremonies = sqlx::query_as::<_, Ceremony>(
         r#"SELECT "id", "nameId", "nameEn", "startsAt" AT TIME ZONE 'UTC' AS "startsAt",
                   "endsAt" AT TIME ZONE 'UTC' AS "endsAt", "venueName", "venueAddress", "mapsUrl",
