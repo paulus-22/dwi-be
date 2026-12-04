@@ -11,6 +11,7 @@ pub mod public_site;
 pub mod registration;
 pub mod scanner;
 pub mod slideshow;
+pub mod themes;
 pub mod ticket_types;
 
 use axum::Json;
@@ -44,6 +45,10 @@ pub fn router(state: AppState, cors_origins: &[String]) -> Router {
         .route("/events/{id}/guests/{guestId}", put(events::set_guest_qr))
         .route("/events/{id}/attendance", get(events::attendance))
         .route("/events/{id}/cherish", put(events::set_cherish))
+                .route("/events/{id}/theme", put(themes::set_event_theme))
+                // admin: custom themes (dashboard-designed, reusable across events)
+                .route("/custom-themes", get(themes::list).post(themes::create))
+                .route("/custom-themes/{id}", put(themes::update).delete(themes::delete))
         .route(
             "/events/{id}/pairing-codes",
             get(events::list_pairing_codes).post(events::create_pairing_code),

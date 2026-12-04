@@ -84,9 +84,11 @@ struct WeddingEvent {
     gift_address: Option<String>,
     favicon_url: Option<String>,
     invite_gate: String,
-    /// True when the event has a cherish PIN set (public gallery enabled).
-    cherish_enabled: bool,
-}
+        /// True when the event has a cherish PIN set (public gallery enabled).
+        cherish_enabled: bool,
+        /// Optional reference to a dashboard-designed custom theme.
+        custom_theme_id: Option<Uuid>,
+    }
 
 const WEDDING_SELECT: &str = r#"
     SELECT "id", "slug", "kind"::text AS "kind", "status"::text AS "status",
@@ -102,8 +104,9 @@ const WEDDING_SELECT: &str = r#"
            "coverBackgroundUrl", COALESCE("interludePhotos", ARRAY[]::text[]) AS "interludePhotos",
           COALESCE("galleryPhotos", ARRAY[]::text[]) AS "galleryPhotos",
            "giftAddress", "faviconUrl", "inviteGate"::text AS "inviteGate",
-           "cherishPin" IS NOT NULL AS "cherishEnabled"
-    FROM "event" WHERE "id" = $1"#;
+                      "cherishPin" IS NOT NULL AS "cherishEnabled",
+                      "customThemeId"
+               FROM "event" WHERE "id" = $1"#;
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
@@ -213,6 +216,19 @@ pub async fn event(State(state): State<AppState>, Path(slug): Path<String>) -> A
     }
 
     let event = sqlx::query_as::<_, WeddingEvent>(WEDDING_SELECT).bind(id).fetch_one(&state.db).await?;
+        let mut event_json = serde_json::to_value(&event)
+            .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "serialize", e.to_string()))?;
+        if let Some(tid) = event.custom_theme_id {
+            let theme: Option<(String, Value, Value)> = sqlx::query_as(
+                r#"SELECT "name", "design", "tokens" FROM "custom_theme" WHERE "id" = $1"#,
+            )
+            .bind(tid)
+            .fetch_optional(&state.db)
+            .await?;
+            if let Some((name, design, tokens)) = theme {
+                event_json["customTheme"] = json!({ "name": name, "design": design, "tokens": tokens });
+            }
+        }
     let ceremonies = sqlx::query_as::<_, Ceremony>(
         r#"SELECT "id", "nameId", "nameEn", "startsAt" AT TIME ZONE 'UTC' AS "startsAt",
                   "endsAt" AT TIME ZONE 'UTC' AS "endsAt", "venueName", "venueAddress", "mapsUrl",
@@ -246,12 +262,12 @@ pub async fn event(State(state): State<AppState>, Path(slug): Path<String>) -> A
     .await?;
 
     Ok(Json(json!({
-        "event": event,
-        "ceremonies": ceremonies,
-        "milestones": milestones,
-        "rundown": rundown,
-        "giftAccounts": gift_accounts,
-    })))
+            "event": event_json,
+            "ceremonies": ceremonies,
+            "milestones": milestones,
+            "rundown": rundown,
+            "giftAccounts": gift_accounts,
+        })))
 }
 
 // ------------------------------------------------------------------ guest

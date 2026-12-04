@@ -189,8 +189,19 @@ pub async fn snapshot(
         .fetch_all(&state.db)
         .await?;
     let cursor = remote.last().map_or(0, |r| r.seq);
-    Ok(Json(json!({ "guests": guests, "remoteCheckIns": remote, "cursor": cursor, "at": Utc::now() })))
-}
+        // Custom theme (dashboard-designed): the scanner injects these tokens at
+        // runtime; null when the event uses a built-in theme.
+        let theme: Option<(String, Value)> = sqlx::query_as(
+            r#"SELECT ct."name", ct."scannerTokens" FROM "event" e
+               JOIN "custom_theme" ct ON ct."id" = e."customThemeId"
+               WHERE e."id" = $1"#,
+        )
+        .bind(event_id)
+        .fetch_optional(&state.db)
+        .await?;
+        let theme_json = theme.map(|(name, tokens)| json!({ "name": name, "scannerTokens": tokens }));
+        Ok(Json(json!({ "guests": guests, "remoteCheckIns": remote, "cursor": cursor, "at": Utc::now(), "theme": theme_json })))
+    }
 
 // -------------------------------------------------------------------- sync
 
