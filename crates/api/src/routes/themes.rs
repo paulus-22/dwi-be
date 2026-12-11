@@ -26,6 +26,8 @@ pub struct CustomTheme {
     pub design: Value,
     pub tokens: Value,
     pub scanner_tokens: Value,
+    /// Layout template: the section config applied when the theme is assigned.
+    pub sections: Value,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -40,6 +42,9 @@ pub struct ThemeInput {
     pub tokens: Value,
     #[serde(default)]
     pub scanner_tokens: Value,
+    /// Layout template (array of {key, sortOrder, enabled, config}).
+    #[serde(default)]
+    pub sections: Value,
 }
 
 fn validate(input: &ThemeInput) -> ApiResult<()> {
@@ -56,13 +61,16 @@ fn validate(input: &ThemeInput) -> ApiResult<()> {
             "design, tokens, dan scannerTokens harus berupa objek.",
         ));
     }
+    if !input.sections.is_array() {
+        return Err(ApiError::bad_request("invalid_payload", "sections harus berupa array."));
+    }
     Ok(())
 }
 
 /// `GET /v1/custom-themes` — every custom theme (any authenticated admin).
 pub async fn list(State(state): State<AppState>, AdminUser(_): AdminUser) -> ApiResult<Json<Value>> {
     let themes = sqlx::query_as::<_, CustomTheme>(
-        r#"SELECT "id", "name", "design", "tokens", "scannerTokens" AS scanner_tokens,
+        r#"SELECT "id", "name", "design", "tokens", "scannerTokens" AS scanner_tokens, "sections",
                   "createdAt" AT TIME ZONE 'UTC' AS created_at, "updatedAt" AT TIME ZONE 'UTC' AS updated_at
            FROM "custom_theme" ORDER BY "name""#,
     )
@@ -80,14 +88,15 @@ pub async fn create(
     validate(&body)?;
     let id = Uuid::new_v4();
     sqlx::query(
-        r#"INSERT INTO "custom_theme" ("id", "name", "design", "tokens", "scannerTokens", "created_by")
-           VALUES ($1, $2, $3, $4, $5, $6)"#,
+        r#"INSERT INTO "custom_theme" ("id", "name", "design", "tokens", "scannerTokens", "sections", "created_by")
+           VALUES ($1, $2, $3, $4, $5, $6, $7)"#,
     )
     .bind(id)
     .bind(body.name.trim())
     .bind(&body.design)
     .bind(&body.tokens)
     .bind(&body.scanner_tokens)
+    .bind(&body.sections)
     .bind(admin.id)
     .execute(&state.db)
     .await?;
@@ -104,12 +113,13 @@ pub async fn update(
     validate(&body)?;
     let upd = sqlx::query(
         r#"UPDATE "custom_theme" SET "name" = $1, "design" = $2, "tokens" = $3,
-              "scannerTokens" = $4, "updatedAt" = now() WHERE "id" = $5"#,
+              "scannerTokens" = $4, "sections" = $5, "updatedAt" = now() WHERE "id" = $6"#,
     )
     .bind(body.name.trim())
     .bind(&body.design)
     .bind(&body.tokens)
     .bind(&body.scanner_tokens)
+    .bind(&body.sections)
     .bind(id)
     .execute(&state.db)
     .await?;

@@ -219,14 +219,15 @@ pub async fn event(State(state): State<AppState>, Path(slug): Path<String>) -> A
         let mut event_json = serde_json::to_value(&event)
             .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "serialize", e.to_string()))?;
         if let Some(tid) = event.custom_theme_id {
-            let theme: Option<(String, Value, Value)> = sqlx::query_as(
-                r#"SELECT "name", "design", "tokens" FROM "custom_theme" WHERE "id" = $1"#,
+            let theme: Option<(String, Value, Value, Value)> = sqlx::query_as(
+                r#"SELECT "name", "design", "tokens", "sections" FROM "custom_theme" WHERE "id" = $1"#,
             )
             .bind(tid)
             .fetch_optional(&state.db)
             .await?;
-            if let Some((name, design, tokens)) = theme {
-                event_json["customTheme"] = json!({ "name": name, "design": design, "tokens": tokens });
+            if let Some((name, design, tokens, sections)) = theme {
+                event_json["customTheme"] =
+                    json!({ "name": name, "design": design, "tokens": tokens, "sections": sections });
             }
         }
         // Section config (which invitation sections show, in what order).
